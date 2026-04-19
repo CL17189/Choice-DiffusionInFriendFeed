@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 # src/02_build_network.py
 
 from pathlib import Path
@@ -82,3 +83,52 @@ def main():
 
 if __name__ == "__main__":
     main()
+=======
+import pandas as pd
+import networkx as nx
+from pathlib import Path
+
+DATA_DIR = Path("../data_processed")
+
+
+def main():
+    print("Loading following...")
+    following = pd.read_parquet(DATA_DIR / "following_clean.parquet")
+
+    edges = following.dropna(subset=["src_idx", "dst_idx"])
+    # 保证 int
+    edges = edges.copy()
+    edges["src_idx"] = edges["src_idx"].astype(int)
+    edges["dst_idx"] = edges["dst_idx"].astype(int)
+
+    print("Building graph...")
+    G = nx.DiGraph()
+    G.add_edges_from(zip(edges["src_idx"], edges["dst_idx"]))
+
+    print("nodes:", G.number_of_nodes())
+    print("edges:", G.number_of_edges())
+
+    print("Computing degree metrics...")
+    in_deg = dict(G.in_degree())
+    out_deg = dict(G.out_degree())
+    degree = dict(G.degree())
+
+    print("Computing PageRank (may take a moment)...")
+    pagerank = nx.pagerank(G, alpha=0.85, max_iter=100, tol=1e-6)
+
+    print("Building feature table...")
+    net_features = pd.DataFrame({"user_idx": list(G.nodes())})
+    net_features["user_idx"] = net_features["user_idx"].astype(int)
+    net_features["in_degree"] = net_features["user_idx"].map(in_deg).fillna(0).astype(int)
+    net_features["out_degree"] = net_features["user_idx"].map(out_deg).fillna(0).astype(int)
+    net_features["degree"] = net_features["user_idx"].map(degree).fillna(0).astype(int)
+    net_features["pagerank"] = net_features["user_idx"].map(pagerank).fillna(0)
+
+    print("Saving...")
+    net_features.to_parquet(DATA_DIR / "users_network_features.parquet", index=False)
+    print("Done. Shape:", net_features.shape)
+
+
+if __name__ == "__main__":
+    main()
+>>>>>>> 14f99b0 (good result)
